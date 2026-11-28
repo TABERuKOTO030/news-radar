@@ -935,7 +935,7 @@ def task_x(cfg):
         gov = handle in ("federalreserve", "SECGov", "USTreasury", "CFTC", "BLS_gov")
         cats = finish([], not gov, text, "")   # 除政府机构外都必须命中金融关键词
         if cats is None or NOISE_RE.search(text): continue
-        if handle in ("binance", "okx", "coinbase", "Bybit_Official", "krakenfx") and (EXCH_DENY.search(text) or not EXCH_ALLOW.search(text)): continue
+        if handle in ("binance", "okx", "coinbase", "Bybit_Official", "krakenfx") and (EXCH_DENY.search(text) or not re.search(r"\b(list(s|ing)?|delist\w*|futures|perpetual|suspend\w*|maintenance|hack\w*|exploit\w*|incident|halt\w*|withdrawals?)\b", text, re.I)): continue
         title = text if len(text) <= 220 else text[:217] + "…"
         it = mk_item(title, p.get("url") or f"https://x.com/{handle}", ts, f"@{handle}", tier, cats, summary="", note=label, src="X", kind="x")
         it["x"] = {"handle": handle, "label": label, "metrics": p.get("metrics") or {}}
