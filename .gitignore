@@ -1,5 +1,8 @@
 site/data/feed.json
 state.json
 x.json
-*.png
+/*.png
 supabase/.temp
+animation.*
+push_test_log.txt
+x_latest.json
