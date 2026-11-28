@@ -1,0 +1,5 @@
+site/data/feed.json
+state.json
+x.json
+*.png
+supabase/.temp

@@ -1,0 +1,46 @@
+name: fetch
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: fetch
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+      - name: X posts (data branch)
+        run: |
+          curl -sfL "https://raw.githubusercontent.com/${{ github.repository }}/data/x.json?t=$(date +%s)" -o x.json || echo '{"posts":[]}' > x.json
+      - name: restore state
+        uses: actions/cache/restore@v4
+        with:
+          path: state.json
+          key: state-${{ github.run_id }}
+          restore-keys: state-
+      - name: fetch all sources
+        run: python3 news.py --export site/data/feed.json --x x.json --state state.json
+      - name: push majors
+        env:
+          NEWS_CRON_SECRET: ${{ secrets.NEWS_CRON_SECRET }}
+        run: python3 push_majors.py site/data/feed.json
+      - name: save state
+        uses: actions/cache/save@v4
+        with:
+          path: state.json
+          key: state-${{ github.run_id }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4

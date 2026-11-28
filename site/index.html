@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#F8D7DD">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="消息雷达">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="styles.css">
+<title>NEWS BREAK · 消息雷达</title>
+<script src="config.js"></script>
+</head>
+<body>
+<div class="sky" aria-hidden="true">
+  <i class="cloud c1"></i><i class="cloud c2"></i><i class="cloud c3"></i><i class="cloud c4"></i>
+  <i class="flake f1">✻</i><i class="flake f2">✼</i><i class="flake f3">✻</i><i class="flake f4">❆</i><i class="flake f5">✼</i><i class="flake f6">✻</i>
+</div>
+
+<div class="wrap">
+<header class="top">
+  <div class="brand">
+    <h1 class="logo"><span>NEWS</span><span>BREAK</span></h1>
+    <div class="brand-sub"><span class="now">NOW SHOWING!</span><span class="cn">美股 · 币圈 · 宏观 消息雷达</span></div>
+  </div>
+  <div class="top-btns">
+    <button class="rbtn" id="bell" aria-label="重大消息"><svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0-6 6v3.6L4.4 15.4A1 1 0 0 0 5.3 17h13.4a1 1 0 0 0 .9-1.6L18 12.6V9a6 6 0 0 0-6-6Zm0 19a2.6 2.6 0 0 0 2.5-2h-5A2.6 2.6 0 0 0 12 22Z"/></svg><b id="bellN" hidden>0</b></button>
+    <button class="rbtn" id="gear" aria-label="设置"><svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.4 7.4 0 0 0 1.7-1l2.4 1 2-3.4ZM13 15.5A3.5 3.5 0 1 1 13 8.5a3.5 3.5 0 0 1 0 7Z" transform="translate(-1 0)"/></svg></button>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="tvzone">
+    <div class="tv" id="tv">
+      <div class="ant l"><i></i></div><div class="ant r"><i></i></div>
+      <div class="waves"><i></i><i></i><i></i></div>
+      <div class="sticker" id="sticker">5分钟<br>一播</div>
+      <div class="tvbody">
+        <div class="screen" id="screen">
+          <div class="scr-top"><span id="ch">CH 1 · 全部</span><span class="live"><i></i>LIVE</span></div>
+          <div class="scr-tag" id="scrTag">正在调频…</div>
+          <a class="scr-title" id="scrTitle" target="_blank" rel="noopener noreferrer">信号接收中，请稍候</a>
+          <div class="scr-meta" id="scrMeta"></div>
+          <div class="crawl"><div class="crawl-in" id="crawl"></div></div>
+          <div class="scan"></div><div class="static" id="static"></div>
+        </div>
+        <div class="panel">
+          <div class="knob" id="knob1"><i></i></div>
+          <div class="knob small" id="knob2"><i></i></div>
+          <div class="grille"><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+      </div>
+      <div class="feet"><i></i><i></i></div>
+      <div class="sidepills">
+        <button class="spill" id="openBtn">OPEN <span>▸</span></button>
+        <button class="spill alt" id="nextBtn">NEXT <span>▾</span></button>
+      </div>
+    </div>
+    <div class="caption"><svg viewBox="0 0 24 24" class="spk"><path d="M4 9h3l5-4v14l-5-4H4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span id="caption">只播有出处的消息 · 每条都带原文链接</span></div>
+  </div>
+
+  <div class="remote" id="remote">
+    <div class="r-ir"></div>
+    <div class="r-label">CHANNEL</div>
+    <div class="r-ch">
+      <button data-cat="all" class="on"><b>1</b>全部</button>
+      <button data-cat="stocks"><b>2</b>美股</button>
+      <button data-cat="crypto"><b>3</b>币圈</button>
+      <button data-cat="macro"><b>4</b>宏观</button>
+    </div>
+    <div class="r-row">
+      <button class="r-round" id="tierBtn" title="可信度"><b id="tierTxt">推荐</b><small>可信度</small></button>
+      <button class="r-round mint" id="hitBtn" title="只看自选"><b>★</b><small>自选</small></button>
+      <button class="r-round peach" id="majBtn" title="只看重大"><b>!</b><small>重大</small></button>
+    </div>
+    <div class="r-pad"><button id="upBtn" aria-label="上一条">▲</button><button id="okBtn" aria-label="打开">OK</button><button id="dnBtn" aria-label="下一条">▼</button></div>
+    <div class="r-brand">radar·remote</div>
+  </div>
+
+  <div class="infos">
+    <div class="ticks" id="ticks"></div>
+  </div>
+</section>
+
+<div class="toolbar">
+  <input id="q" class="search" placeholder="搜索标题 / 来源…" inputmode="search">
+  <span class="updated" id="updated">—</span>
+</div>
+
+<main class="main">
+  <section class="feed" id="feed"><div class="empty">信号接收中…</div></section>
+  <aside class="side">
+    <div class="icard blue" id="calBox"><h3>接下来的宏观事件 · 东京时间</h3><div id="cal" class="muted">—</div></div>
+    <div class="icard lav" id="fng"><h3>情绪指数</h3><div class="muted">—</div></div>
+    <div class="scard peach"><h3>🔔 最近的重大消息</h3><div id="majors" class="muted">暂无</div></div>
+    <div class="scard blue"><h3>可信度怎么看</h3>
+      <p><b class="tb A">A</b>官方一手：美联储、SEC、BEA、CFTC、交易所公告、公司 SEC 备案、官方 X 账号。</p>
+      <p><b class="tb B">B</b>权威媒体：Reuters、Bloomberg、CNBC、WSJ、FT、AP、CoinDesk、The Block。</p>
+      <p><b class="tb C">C</b>聚合 / 小媒体 / 记者与快讯号：当线索，看有没有 A/B 交叉确认。</p>
+      <p><b class="tb X">X</b>来自 X 精选账号，只作佐证，不计入“N家交叉确认”。</p>
+    </div>
+    <div class="scard lav"><h3>来源状态</h3><div id="srcs" class="srcs"></div></div>
+  </aside>
+</main>
+<footer class="foot">— 消息雷达播报完毕 · 标题保留英文原文 · 不构成投资建议 —</footer>
+</div>
+
+<div class="sheet-bg" id="sheetBg" hidden></div>
+<div class="sheet" id="sheet" hidden>
+  <div class="grab"></div>
+  <div class="sheet-h"><h2>设置</h2><button class="rbtn sm" id="closeSheet" aria-label="关闭">✕</button></div>
+  <div class="sbox peach">
+    <h3>重大消息推送</h3>
+    <p class="muted" id="pushState">检查中…</p>
+    <p class="hint" id="iosHint" hidden>iPhone：先点 Safari 底部「分享」→「添加到主屏幕」，再从主屏幕图标打开本页，才能开启推送（需 iOS 16.4 以上）。</p>
+    <div class="row"><button class="pbtn" id="pushOn">开启推送</button><button class="pbtn ghost" id="pushTest">发送测试推送</button></div>
+    <div class="row"><label class="sw"><input type="checkbox" id="quietOn"><span></span>免打扰时段</label>
+      <span class="qsel"><select id="quietS"></select> – <select id="quietE"></select></span></div>
+    <details class="rules"><summary>什么算“重大”？</summary><ul id="rules"></ul><p class="muted">同一条消息只推一次；价格异动同一方向 60 分钟内只推一次；每台设备每小时最多 6 条。</p></details>
+  </div>
+  <div class="sbox blue">
+    <h3>我的自选（美股代码 / 币种）</h3>
+    <div class="chips" id="wl"></div>
+    <input class="add" id="wlAdd" placeholder="输入代码回车添加，如 TSLA、SOL">
+    <p class="muted">自选用来高亮和筛选；服务器端额外跟踪 BTC ETH ZEC NVDA MU 的 SEC 备案与价格异动。</p>
+  </div>
+  <div class="sbox lav">
+    <h3>关注关键词（| 分隔同义词）</h3>
+    <div class="chips" id="kw"></div>
+    <input class="add" id="kwAdd" placeholder="如 降息|rate cut，回车添加">
+  </div>
+  <div class="sbox cream">
+    <h3>页面</h3>
+    <div class="row"><span>检查新数据</span><select id="iv"><option value="30">30 秒</option><option value="60">60 秒</option><option value="120">2 分钟</option></select></div>
+    <div class="row"><span>显示最近</span><select id="win"><option value="6">6 小时</option><option value="24">24 小时</option><option value="72">3 天</option><option value="168">7 天（仅A级）</option></select></div>
+    <div class="row"><label class="sw"><input type="checkbox" id="motion"><span></span>减少动效</label></div>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
