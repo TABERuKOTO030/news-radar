@@ -1057,6 +1057,7 @@ def export(path, wl, x_file=None, state_file=None):
                cal=[e for e in PRICES["cal"] if e["ts"] > now - 3600][:8],
                aliases={s: alias_for(s) for s in wl}, kinds={s: ("stock" if is_stock(s) else "crypto") for s in wl},
                rules=[r[0] for r in MAJOR_RULES] + ["自选股 8-K 关键事项", "交易所下架自选币", "3家以上权威来源 30 分钟内交叉确认", "价格异动：BTC/ETH 15 分钟 ±3%，其他自选 ±5%"])
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f: json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
     if state_file:
         with open(state_file, "w", encoding="utf-8") as f: json.dump(state, f, ensure_ascii=False, separators=(",", ":"))
