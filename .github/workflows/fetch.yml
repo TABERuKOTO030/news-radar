@@ -40,7 +40,7 @@ jobs:
         with:
           path: state.json
           key: state-${{ github.run_id }}
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: site
       - uses: actions/deploy-pages@v4
