@@ -932,8 +932,10 @@ def task_x(cfg):
         if len(text) < 12: continue
         ts = parse_time(p.get("created_at", ""))
         if not ts: continue
-        cats = finish([], tier != "A" or handle in ("WhiteHouse",), text, "")   # 非官方账号必须命中金融关键词
+        gov = handle in ("federalreserve", "SECGov", "USTreasury", "CFTC", "BLS_gov")
+        cats = finish([], not gov, text, "")   # 除政府机构外都必须命中金融关键词
         if cats is None or NOISE_RE.search(text): continue
+        if handle in ("binance", "okx", "coinbase", "Bybit_Official", "krakenfx") and (EXCH_DENY.search(text) or not EXCH_ALLOW.search(text)): continue
         title = text if len(text) <= 220 else text[:217] + "…"
         it = mk_item(title, p.get("url") or f"https://x.com/{handle}", ts, f"@{handle}", tier, cats, summary="", note=label, src="X", kind="x")
         it["x"] = {"handle": handle, "label": label, "metrics": p.get("metrics") or {}}

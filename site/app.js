@@ -72,7 +72,7 @@ function renderFeed(popIds){
 function tvList(){
   if(!D)return[];const now=Date.now()/1000;
   const pool=visible().filter(it=>now-it.ts<36*3600);
-  const maj=pool.filter(i=>i.major),strong=pool.filter(i=>!i.major&&(i.tier==='A'||i.confirms.filter(c=>c.kind!=='x').length>=2||(i.tier==='B'&&wlHit(i))));
+  const maj=pool.filter(i=>i.major),strong=pool.filter(i=>!i.major&&i.kind!=='x'&&(i.tier==='A'||i.confirms.filter(c=>c.kind!=='x').length>=2||(i.tier==='B'&&wlHit(i))));
   const list=[...maj,...strong];
   return (list.length?list:pool).slice(0,8);
 }
