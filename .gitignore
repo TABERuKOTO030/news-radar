@@ -6,3 +6,4 @@ supabase/.temp
 animation.*
 push_test_log.txt
 x_latest.json
+trans.json

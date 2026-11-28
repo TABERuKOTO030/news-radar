@@ -938,6 +938,8 @@ def task_x(cfg):
         if handle in ("binance", "okx", "coinbase", "Bybit_Official", "krakenfx") and (EXCH_DENY.search(text) or not re.search(r"\b(list(s|ing)?|delist\w*|futures|perpetual|suspend\w*|maintenance|hack\w*|exploit\w*|incident|halt\w*|withdrawals?)\b", text, re.I)): continue
         title = text if len(text) <= 220 else text[:217] + "…"
         it = mk_item(title, p.get("url") or f"https://x.com/{handle}", ts, f"@{handle}", tier, cats, summary="", note=label, src="X", kind="x")
+        tz = re.sub(r"https?://t\.co/\S+", "", p.get("text_zh") or "").strip()
+        if tz: it["title_zh"] = tz if len(tz) <= 220 else tz[:217] + "…"
         it["x"] = {"handle": handle, "label": label, "metrics": p.get("metrics") or {}}
         items.append(it)
     return items
@@ -993,7 +995,122 @@ def price_moves(wl, state, now):
             out.append(dict(sym=s, chg=chg, last=last))
     return out
 
-def export(path, wl, x_file=None, state_file=None):
+
+# ───────────────────────── 中文翻译（无 Key，失败则回退原文）─────────────────────────
+# 主用 Google 匿名 gtx 接口，备用 MyMemory。结果按原文哈希缓存，同一条只译一次。
+CJK_RE = re.compile(r"[\u4e00-\u9fff]")
+HOLD_RE = re.compile(r"§T(\d+)§")
+# 保护代码 / 数字 / 常见文件类型，避免被拆开或误译
+MASK_RE = re.compile(
+    r"\$[A-Z]{1,6}[0-9]*\b|"
+    r"\b(?:8-K|10-[QK]|20-F|6-K|S-1|S-3|SC\s*13[DG]|424B5|FOMC|CPI|PPI|PCE|NFP|GDP|ETF|SEC|BTC|ETH|ZEC|NVDA|USDT|USDC)\b|"
+    r"\b(?:BTC|ETH|ZEC|SOL|XRP|DOGE|BNB|NVDA|MU|TSLA|AAPL|MSFT|AMZN|META|GOOG|GOOGL|COIN|MSTR)-USDT(?:-SWAP)?\b|"
+    r"\bItem\s+\d+\.\d+\b|"
+    r"[+-]?\d+(?:,\d{3})*(?:\.\d+)?%?"
+    r"|https?://\S+",
+    re.I,
+)
+
+def looks_cjk(text):
+    if not text: return True
+    cjk = len(CJK_RE.findall(text))
+    letters = len(re.findall(r"[A-Za-z\u4e00-\u9fff]", text))
+    return cjk >= 2 and (letters == 0 or cjk / letters >= 0.3)
+
+def _mask(text):
+    held = []
+    def repl(m):
+        held.append(m.group(0))
+        return f"§T{len(held)-1}§"
+    return MASK_RE.sub(repl, text), held
+
+def _unmask(text, held):
+    def repl(m):
+        i = int(m.group(1))
+        return held[i] if 0 <= i < len(held) else m.group(0)
+    return HOLD_RE.sub(repl, text)
+
+def _gtx(text):
+    url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=zh-CN&dt=t&q=" + urllib.parse.quote(text)
+    data = json.loads(http_get(url, timeout=12).decode("utf-8", "replace"))
+    parts = [row[0] for row in (data[0] or []) if row and row[0]]
+    return "".join(parts).strip()
+
+def _mymemory(text):
+    url = "https://api.mymemory.translated.net/get?langpair=en|zh-CN&q=" + urllib.parse.quote(text[:500])
+    data = json.loads(http_get(url, timeout=12).decode("utf-8", "replace"))
+    t = (data.get("responseData") or {}).get("translatedText") or ""
+    t = html.unescape(t).strip()
+    if not t or t.lower() == text.lower() or "myMemory" in t or "INVALID" in t.upper():
+        return ""
+    return t
+
+def translate_text(text, cache=None, timeout_budget=None):
+    """把非中文译成简体中文。失败或本就是中文时返回原文。timeout_budget 为 time.time() 截止点。"""
+    text = (text or "").strip()
+    if not text or looks_cjk(text):
+        return text
+    key = hashlib.sha1(text.encode("utf-8")).hexdigest()[:16]
+    if cache is not None and key in cache:
+        return cache[key] or text
+    if timeout_budget is not None and time.time() >= timeout_budget:
+        return text
+    masked, held = _mask(text)
+    out = ""
+    for fn in (_gtx, _mymemory):
+        try:
+            cand = fn(masked)
+            if cand:
+                cand = _unmask(cand, held)
+                if looks_cjk(cand):
+                    out = cand
+                    break
+        except Exception:
+            continue
+    if not out:
+        out = text
+    if cache is not None:
+        cache[key] = out
+    return out
+
+def load_trans_cache(path):
+    if not path or not os.path.exists(path):
+        return {}
+    try:
+        return json.load(open(path, encoding="utf-8"))
+    except Exception:
+        return {}
+
+def save_trans_cache(path, cache):
+    if not path:
+        return
+    # 只保留最近约 8000 条，避免缓存无限增长
+    if len(cache) > 8000:
+        cache = dict(list(cache.items())[-8000:])
+    os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(cache, f, ensure_ascii=False, separators=(",", ":"))
+    os.replace(tmp, path)
+
+def translate_items(items, cache, budget_sec=90):
+    """就地写入 title_zh / summary_zh / note_zh。超时或失败不影响原字段。"""
+    deadline = time.time() + budget_sec
+    n = 0
+    for it in items:
+        for src, dst in (("title", "title_zh"), ("summary", "summary_zh"), ("note", "note_zh")):
+            raw = (it.get(src) or "").strip()
+            if not raw or it.get(dst):
+                continue
+            zh = translate_text(raw, cache, deadline)
+            if zh and zh != raw:
+                it[dst] = zh
+                n += 1
+            elif looks_cjk(raw):
+                it[dst] = raw
+    return n
+
+def export(path, wl, x_file=None, state_file=None, trans_file=None):
     """一次性抓取全部来源并输出 feed JSON（给 GitHub Actions / 手机版用）。"""
     global X_FILE
     X_FILE = x_file
@@ -1054,6 +1171,13 @@ def export(path, wl, x_file=None, state_file=None):
         for m in c["confirms"]: m.pop("title", None) if len(c["confirms"]) == 1 else None
         slim.append(c)
     feed = slim
+    tcache = load_trans_cache(trans_file)
+    try:
+        nzh = translate_items(feed, tcache, 90)
+        translate_items(state.get("major_log") or [], tcache, 20)
+        save_trans_cache(trans_file, tcache)
+    except Exception:
+        nzh = 0
     out = dict(generated=now, wl=wl, items=feed, sources=sources, majors=state["major_log"][::-1], new_majors=majors,
                prices=[PRICES["data"].get(s, {"sym": s, "na": True}) for s in wl], fng=PRICES["fng"],
                cal=[e for e in PRICES["cal"] if e["ts"] > now - 3600][:8],
@@ -1070,8 +1194,9 @@ def main():
         a = sys.argv
         get = lambda k, d=None: a[a.index(k) + 1] if k in a else d
         wl = [s.strip().upper() for s in get("--wl", ",".join(DEFAULT_WATCH)).split(",") if s.strip()]
-        o = export(get("--export"), wl, get("--x"), get("--state"))
-        print(f"exported {len(o['items'])} items, {sum(1 for s in o['sources'] if s['ok'])}/{len(o['sources'])} sources ok, new majors: {len(o['new_majors'])}")
+        o = export(get("--export"), wl, get("--x"), get("--state"), get("--trans"))
+        nzh = sum(1 for i in o["items"] if i.get("title_zh") and i["title_zh"] != i["title"])
+        print(f"exported {len(o['items'])} items, {sum(1 for s in o['sources'] if s['ok'])}/{len(o['sources'])} sources ok, new majors: {len(o['new_majors'])}, translated: {nzh}")
         return
     register_tasks()
     threading.Thread(target=scheduler, daemon=True).start()

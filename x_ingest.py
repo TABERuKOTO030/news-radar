@@ -17,7 +17,7 @@ import base64, json, os, re, subprocess, sys, time
 from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from news import X_ACCOUNTS  # 账号清单与分级只维护一处
+from news import X_ACCOUNTS, translate_text, load_trans_cache, save_trans_cache  # 账号清单与分级只维护一处
 
 REPO = "TABERuKOTO030/news-radar"
 BRANCH = "data"
@@ -70,6 +70,17 @@ def main():
         try: return datetime.fromisoformat(p["created_at"].replace("Z", "+00:00")).timestamp()
         except Exception: return 0
     posts = sorted((p for p in by.values() if ts(p) > cut), key=ts, reverse=True)[:500]
+    try:
+        tpath = os.path.join(os.path.dirname(os.path.abspath(__file__)), "trans.json")
+        cache = load_trans_cache(tpath)
+        for p in posts:
+            if p.get("text_zh"): continue
+            zh = translate_text(p.get("text") or "", cache)
+            if zh and zh != (p.get("text") or ""):
+                p["text_zh"] = zh
+        save_trans_cache(tpath, cache)
+    except Exception as e:
+        print("（翻译跳过）", str(e)[:120])
     body = json.dumps({"updated": datetime.now(timezone.utc).isoformat(), "posts": posts}, ensure_ascii=False)
     os.makedirs(os.path.dirname(LOCAL), exist_ok=True)
     open(LOCAL, "w", encoding="utf-8").write(body)

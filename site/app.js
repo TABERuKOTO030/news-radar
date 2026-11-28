@@ -1,6 +1,9 @@
 'use strict';
 const C=window.NR_CONFIG, $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const zhTitle=it=>it.title_zh||it.title;
+const zhSum=it=>(it.note_zh&&(it.tier==='A'||it.kind==='x')?it.note_zh:null)||it.summary_zh||((it.note&&(it.tier==='A'||it.kind==='x'))?it.note:(it.summary&&it.summary!==it.title?it.summary:''));
+const hasOrig=it=>!!(it.title_zh&&it.title_zh!==it.title);
 const LS={get(k,d){try{const v=localStorage.getItem('nr2_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('nr2_'+k,JSON.stringify(v))}catch(e){}}};
 const S={wl:LS.get('wl',['BTC','ETH','ZEC','NVDA','MU']),kw:LS.get('kw',['FOMC','CPI','NFP|nonfarm|payrolls','降息|rate cut','ETF','SEC','tariff|关税','Powell']),
   iv:LS.get('iv',60),win:LS.get('win',24),calm:LS.get('calm',false),quiet:LS.get('quiet',{on:false,s:1,e:7}),
@@ -22,7 +25,7 @@ function matchers(){
   S._k=S.kw.map(k=>{const a=k.split('|').map(x=>x.trim()).filter(Boolean);return{label:a[0],re:new RegExp(a.map(x=>/^[\x00-\x7f]+$/.test(x)?'\\b'+rx(x)+'\\b':rx(x)).join('|'),'i')}}).filter(m=>m.label);
   if(D)D.items.forEach(i=>delete i._h);
 }
-function hits(it){if(it._h)return it._h;const t=it.title+' '+(it.summary||'');const h=[];
+function hits(it){if(it._h)return it._h;const t=it.title+' '+(it.title_zh||'')+' '+(it.summary||'')+' '+(it.summary_zh||'');const h=[];
   S._w.forEach(m=>{if(m.sr.test(t)||(m.ar&&m.ar.test(t)))h.push(m.sym)});S._k.forEach(m=>{if(m.re.test(t))h.push(m.label)});return it._h=[...new Set(h)]}
 const wlHit=it=>hits(it).some(h=>S.wl.includes(h));
 
@@ -38,7 +41,7 @@ function visible(){
     if(S.tier==='R'&&it.tier==='C'&&!wlHit(it)&&!it.major)return false;
     if(S.hit&&!hits(it).length)return false;
     if(S.maj&&!it.major)return false;
-    if(q&&!(it.title+' '+it.pub+' '+(it.summary||'')).toLowerCase().includes(q))return false;
+    if(q&&!(it.title+' '+(it.title_zh||'')+' '+it.pub+' '+(it.summary||'')+' '+(it.summary_zh||'')).toLowerCase().includes(q))return false;
     return true});
 }
 function credTag(it){
@@ -54,11 +57,12 @@ const TN={A:'官方',B:'媒体',C:'线索'},CN={stocks:'美股',crypto:'币圈',
 function card(it,pop){
   const [cc,ct]=credTag(it),h=hits(it),multi=it.confirms.length>1,isNew=NEW.has(it.id);
   const confs=multi?`<div class="confs" id="c-${it.id}">${it.confirms.map(c=>`<div><span class="tb ${c.kind==='x'?'X':c.tier}">${c.kind==='x'?'X':c.tier}</span><a href="${esc(c.link)}" target="_blank" rel="noopener noreferrer">${esc(c.pub)}</a><span class="muted">${tk(c.ts)}</span></div>`).join('')}</div>`:'';
-  const sum=it.note&&(it.tier==='A'||it.kind==='x')?it.note:(it.summary&&it.summary!==it.title?it.summary:'');
+  const sum=zhSum(it);
+  const orig=hasOrig(it)?`<button type="button" class="orig-btn" data-orig="${it.id}">原文</button><div class="orig" id="o-${it.id}">${esc(it.title)}</div>`:'';
   return `<article class="card t${it.tier}${it.major?' major':''}${pop?' pop':''}" data-id="${it.id}">
     <div class="cb ${it.tier}">${it.tier}<small>${TN[it.tier]}</small></div>
     <div class="cbody"><div class="ctop">${isNew?'<span class="newdot">NEW</span>':''}<span class="pub">${esc(it.pub)}</span><span>${tk(it.ts)} · ${ago(it.ts)}</span></div>
-    <a class="ctitle" href="${esc(it.link)}" target="_blank" rel="noopener noreferrer">${esc(it.title)}</a>
+    <a class="ctitle" href="${esc(it.link)}" target="_blank" rel="noopener noreferrer">${esc(zhTitle(it))}</a>${orig}
     <div class="tags">${it.major?`<span class="tg maj">🔔 重大 · ${esc(it.major)}</span>`:''}${it.kind==='x'?'<span class="tg x">X</span>':''}${it.cats.map(c=>`<span class="tg ${c}">${CN[c]||c}</span>`).join('')}${h.map(x=>`<span class="tg hit">★ ${esc(x)}</span>`).join('')}${ct?`<span class="tg ${cc}" ${multi?`data-c="${it.id}"`:''}>${ct}${multi?' ▾':''}</span>`:''}</div>
     ${sum?`<div class="sum">${esc(String(sum).slice(0,180))}</div>`:''}${confs}</div></article>`;
 }
@@ -86,7 +90,7 @@ function renderTV(anim){
   if(anim)tune();
   const set=()=>{
     $('#scrTag').textContent=(it.major?'🔔 重大 · '+it.major:(it.tier==='A'?'A · 官方一手':it.tier==='B'?'B · 权威媒体':'C · 线索'))+`  ${S.tvIdx+1}/${L.length}`;
-    const t=$('#scrTitle');t.textContent=it.title;t.href=it.link;
+    const t=$('#scrTitle');t.textContent=zhTitle(it);t.href=it.link;
     $('#scrMeta').textContent=`${it.pub} · ${tk(it.ts)} 东京 · ${ago(it.ts)}`;
   };
   anim?setTimeout(set,180):set();
@@ -103,7 +107,8 @@ function renderInfo(){
     `<div class="tick"><div class="s">${esc(p.sym)}<i>${D.kinds&&D.kinds[p.sym]==='stock'?'美股永续':'永续'}</i></div><div class="p">${fP(p.last)}</div>
      <div class="c ${p.chg>=0?'up':'down'}">${p.chg>=0?'+':''}${p.chg.toFixed(2)}% <span class="muted">24h</span></div>
      <div class="f">${p.chg15!=null?`15分 ${p.chg15>=0?'+':''}${p.chg15.toFixed(2)}%<br>`:''}${p.funding!=null?`费率 ${p.funding>=0?'+':''}${p.funding.toFixed(4)}%<br>`:''}${p.oi_usd!=null?'持仓 '+fU(p.oi_usd):''}</div></div>`).join('');
-  $('#crawl').innerHTML=P.filter(p=>!p.na).map(p=>`<b>${esc(p.sym)}</b>${fP(p.last)} <span class="${p.chg>=0?'up':'down'}">${p.chg>=0?'▲':'▼'}${Math.abs(p.chg).toFixed(2)}%</span>`).join('')+(D.fng?`<b>情绪</b>${D.fng.value}`:'');
+  const newsCrawl=visible().slice(0,8).map(i=>`<b>${esc(i.pub)}</b>${esc(zhTitle(i))}`).join('');
+  $('#crawl').innerHTML=P.filter(p=>!p.na).map(p=>`<b>${esc(p.sym)}</b>${fP(p.last)} <span class="${p.chg>=0?'up':'down'}">${p.chg>=0?'▲':'▼'}${Math.abs(p.chg).toFixed(2)}%</span>`).join('')+(D.fng?`<b>情绪</b>${D.fng.value}`:'')+(newsCrawl?newsCrawl:'');
   if(D.fng){const v=D.fng.value,zh=v<=24?'极度恐慌':v<=44?'恐慌':v<=55?'中性':v<=75?'贪婪':'极度贪婪';
     $('#fng').innerHTML=`<h3>情绪指数 · 币圈</h3><div class="fngv">${v} <span class="muted">${zh}</span></div><div class="fngbar"><b style="left:${v}%"></b></div><div class="muted" style="font-size:11px;margin-top:6px">alternative.me · 第三方指标</div>`}
   $('#cal').innerHTML=(D.cal||[]).length?D.cal.slice(0,5).map(e=>`<div class="ev"><i class="${e.impact==='High'?'':'m'}"></i><time>${tk(e.ts)}</time><span>${esc(e.title)}${e.forecast?` <span class="muted">预期 ${esc(e.forecast)}</span>`:''}</span></div>`).join('')+'<div class="muted" style="font-size:11px;margin-top:4px">美联储事件来自官方日历；其余来自 ForexFactory（第三方）</div>':'<span class="muted">近期没有高影响的美国事件</span>';
@@ -149,6 +154,7 @@ $('#okBtn').onclick=e=>{press(e.currentTarget);openTV()};$('#openBtn').onclick=e
 $('#q').oninput=e=>{S.q=e.target.value;S.shown=60;renderFeed()};
 $('#feed').onclick=e=>{
   if(e.target.id==='more'){S.shown+=60;renderFeed();return}
+  const o=e.target.closest('[data-orig]');if(o){e.preventDefault();e.stopPropagation();const box=$('#o-'+o.dataset.orig);if(box){box.classList.toggle('open');o.classList.toggle('on',box.classList.contains('open'));}return}
   const c=e.target.closest('[data-c]');if(c){const b=$('#c-'+c.dataset.c);b&&b.classList.toggle('open');return}
   const a=e.target.closest('.card');if(a&&NEW.delete(a.dataset.id)){const n=a.querySelector('.newdot');n&&n.remove();document.title=(NEW.size?`(${NEW.size}) `:'')+'NEWS BREAK · 消息雷达'}
 };
