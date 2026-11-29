@@ -1,0 +1,21 @@
+# Backup starter if the self-retriggering loop dies.
+# */5 is best-effort (GitHub often drops high-frequency cron on free repos);
+# the hourly cron is the reliable restart.
+name: feed-watchdog
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions:
+  actions: write
+jobs:
+  kick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: start feed-loop if idle
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash .github/scripts/ensure_feed_loop.sh

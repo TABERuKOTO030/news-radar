@@ -1,7 +1,5 @@
 name: fetch
 on:
-  schedule:
-    - cron: '*/5 * * * *'
   workflow_dispatch:
   push:
     branches: [main]
@@ -9,6 +7,7 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  actions: write
 concurrency:
   group: fetch
   cancel-in-progress: false
@@ -20,6 +19,10 @@ jobs:
       name: github-pages
     steps:
       - uses: actions/checkout@v4
+      - name: start feed-loop if idle
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash .github/scripts/ensure_feed_loop.sh
       - name: X posts (data branch)
         run: |
           curl -sfL "https://raw.githubusercontent.com/${{ github.repository }}/data/x.json?t=$(date +%s)" -o x.json || echo '{"posts":[]}' > x.json

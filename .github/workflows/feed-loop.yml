@@ -1,0 +1,57 @@
+name: feed-loop
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  actions: write
+concurrency:
+  group: feed-loop
+  cancel-in-progress: false
+jobs:
+  loop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+      - name: drop extra queued loops
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ids=$(gh run list -R "$GITHUB_REPOSITORY" --workflow feed-loop.yml --status queued --json databaseId --jq '.[].databaseId')
+          for id in $ids; do
+            echo "cancel extra queued run $id"
+            gh run cancel "$id" -R "$GITHUB_REPOSITORY" || true
+          done
+      - name: restore state
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            state.json
+            trans.json
+          key: state-${{ github.run_id }}
+          restore-keys: state-
+      - name: install deploy helper
+        run: npm install --omit=dev
+        working-directory: .github/scripts
+      - name: export and deploy loop
+        env:
+          NEWS_CRON_SECRET: ${{ secrets.NEWS_CRON_SECRET }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash .github/scripts/feed_loop.sh
+      - name: save state
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            state.json
+            trans.json
+          key: state-${{ github.run_id }}
+      - name: requeue
+        if: success() || failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash .github/scripts/requeue_feed_loop.sh
