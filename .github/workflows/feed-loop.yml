@@ -13,8 +13,6 @@ jobs:
   loop:
     runs-on: ubuntu-latest
     timeout-minutes: 355
-    environment:
-      name: github-pages
     steps:
       - uses: actions/checkout@v4
       - name: drop extra queued loops

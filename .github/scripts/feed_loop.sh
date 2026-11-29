@@ -11,13 +11,18 @@ while [ $((SECONDS - START)) -lt $((DUR - 120)) ]; do
   n=$((n + 1))
   cstart=$SECONDS
   echo "::group::cycle $n $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  curl -sfL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/data/x.json?t=$(date +%s)" -o x.json \
+  curl -sfL --max-time 20 "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/data/x.json?t=$(date +%s)" -o x.json \
     || echo '{"posts":[]}' > x.json
-  if python3 news.py --export site/data/feed.json --x x.json --state state.json --trans trans.json; then
-    python3 push_majors.py site/data/feed.json || echo "push_majors failed (cycle $n)"
-    node .github/scripts/deploy_pages.js site || echo "pages deploy failed (cycle $n)"
+  if timeout 180 python3 -u news.py --export site/data/feed.json --x x.json --state state.json --trans trans.json; then
+    timeout 60 python3 -u push_majors.py site/data/feed.json || echo "push_majors failed (cycle $n)"
+    echo "deploying pages $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    if timeout 180 node .github/scripts/deploy_pages.js site; then
+      echo "pages deploy ok $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    else
+      echo "pages deploy failed (cycle $n) exit $?"
+    fi
   else
-    echo "export failed (cycle $n)"
+    echo "export failed (cycle $n) exit $?"
   fi
   echo "::endgroup::"
   elapsed=$((SECONDS - cstart))
