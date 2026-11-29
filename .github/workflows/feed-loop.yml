@@ -2,9 +2,7 @@ name: feed-loop
 on:
   workflow_dispatch:
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
   actions: write
 concurrency:
   group: feed-loop
@@ -32,13 +30,11 @@ jobs:
             trans.json
           key: state-${{ github.run_id }}
           restore-keys: state-
-      - name: install deploy helper
-        run: npm install --omit=dev
-        working-directory: .github/scripts
       - name: export and deploy loop
         env:
           NEWS_CRON_SECRET: ${{ secrets.NEWS_CRON_SECRET }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash .github/scripts/feed_loop.sh
       - name: save state
         if: always()

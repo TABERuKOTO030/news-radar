@@ -1,0 +1,28 @@
+# Short official Pages deploy, kicked by the feed loop after it writes data/feed.json.
+name: publish-pages
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: publish-pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+      - name: load feed.json from data branch
+        run: |
+          mkdir -p site/data
+          curl -sfL --max-time 20 "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/data/feed.json?t=$(date +%s)" -o site/data/feed.json
+          test -s site/data/feed.json
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
