@@ -1,0 +1,4 @@
+project_id = "wtkvkklhbjoiitfvkkne"
+
+[functions.news-push]
+verify_jwt = false
